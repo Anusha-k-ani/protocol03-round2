@@ -355,6 +355,11 @@ def _infer_year(month: int, explicit: int | None, notice_year: int | None, today
     return year, True
 
 
+def pretty_date(iso: str) -> str:
+    dt = datetime.strptime(iso, "%Y-%m-%d")
+    return f"{dt.day} {dt.strftime('%B %Y')}"
+
+
 def _safe_date(year: int, month: int, day: int) -> date | None:
     try:
         return date(year, month, day)
@@ -723,7 +728,7 @@ def summarise(text: str, title: str, dates: list[dict[str, Any]], tasks: list[di
         shown = []
         for d in action_dates[:5]:
             label = d["label"]
-            when = d["date"] if not d.get("end_date") else f"{d['date']} to {d['end_date']}"
+            when = pretty_date(d["date"]) if not d.get("end_date") else f"{pretty_date(d['date'])} to {pretty_date(d['end_date'])}"
             flag = " (verify)" if d["needs_verification"] else ""
             shown.append(f"{label}: {when}{flag}")
         bullets.append("Important dates: " + "; ".join(shown))
@@ -778,7 +783,7 @@ def tamil_summary(title: str, about: str, audience: str | None, actions: list[st
         bits = []
         for d in dates[:5]:
             label = TAMIL_CAT.get(d["category"], "முக்கிய நாள்")
-            when = d["date"] if not d.get("end_date") else f"{d['date']} முதல் {d['end_date']}"
+            when = pretty_date(d["date"]) if not d.get("end_date") else f"{pretty_date(d['date'])} முதல் {pretty_date(d['end_date'])}"
             bits.append(f"{label}: {when}")
         bullets.append("முக்கிய தேதிகள்: " + "; ".join(bits))
     if consequences:

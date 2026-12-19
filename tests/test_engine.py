@@ -35,6 +35,7 @@ class EngineTests(unittest.TestCase):
         self.assertNotIn("invented", result["summary"]["plain_english"].lower())
         self.assertIn("B.Tech students of Semesters 3, 5 and 7", result["summary"]["audience"])
         self.assertNotIn("hereby informed", result["summary"]["audience"])
+        self.assertIn("12 January 2027", result["summary"]["plain_english"])
 
     def test_scanned_pdf_uses_ocr(self):
         result = process_notice(os.path.join(SAMPLES, "exam_registration_scanned.pdf"), "exam_registration_scanned.pdf")
