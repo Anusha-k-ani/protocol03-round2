@@ -1,0 +1,51 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>NoticeWise — Academic Notice & Deadline Assistant</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,500;9..144,700&family=Outfit:wght@350;450;550;650&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="/static/css/app.css" />
+</head>
+<body>
+  <div class="shell">
+    <aside class="sidebar">
+      <div class="brand">
+        <span class="mark">NW</span>
+        <div>
+          <strong>NoticeWise</strong>
+          <small>Read less. Act on time.</small>
+        </div>
+      </div>
+      <nav class="nav" id="nav">
+        <a href="#/dashboard" data-route="dashboard">Dashboard</a>
+        <a href="#/upload" data-route="upload">Upload notice</a>
+        <a href="#/deadlines" data-route="deadlines">Deadlines</a>
+        <a href="#/calendar" data-route="calendar">Calendar</a>
+        <a href="#/compare" data-route="compare">Compare</a>
+      </nav>
+      <p class="side-note">Upload a college notice. NoticeWise extracts the real text, dates and actions — nothing is pre-filled.</p>
+    </aside>
+    <main class="main">
+      <header class="topbar">
+        <div>
+          <p class="eyebrow">Academic notice intelligence</p>
+          <h1 id="page-title">Dashboard</h1>
+        </div>
+        <a class="btn primary" href="#/upload">Upload notice</a>
+      </header>
+      <section id="view" class="view"></section>
+    </main>
+  </div>
+  <nav class="mobile-nav" id="mobile-nav">
+    <a href="#/dashboard">Home</a>
+    <a href="#/upload">Upload</a>
+    <a href="#/deadlines">Due</a>
+    <a href="#/calendar">Calendar</a>
+  </nav>
+  <div id="toast" class="toast" hidden></div>
+  <script src="/static/js/app.js"></script>
+</body>
+</html>
