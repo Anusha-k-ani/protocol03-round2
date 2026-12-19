@@ -10,7 +10,8 @@ NoticeWise converts college notices (digital PDF, scanned PDF, JPG, JPEG, PNG) i
 ## Links
 
 - GitHub: https://github.com/Anusha-k-ani/protocol03-round2
-- Live demo (temporary tunnel; works only while this laptop and the tunnel stay running): https://move-listprice-interference-corrected.trycloudflare.com
+- Live demo: https://noticewise.onrender.com
+- Hosting note: Render Free plan. The URL stays the same. After idle, the first open can take about a minute while the instance wakes. Uploaded notices are stored on the instance and reset if it restarts; the sample buttons reprocess the original files.
 - Local app: http://127.0.0.1:5050
 - Demo video: `demo/noticewise-demo.mp4`
 

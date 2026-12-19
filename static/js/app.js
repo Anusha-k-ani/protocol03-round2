@@ -34,6 +34,9 @@ function route() {
   const [name, id, mode] = hash.split("/");
   document.querySelectorAll("[data-route]").forEach((a) => a.classList.toggle("active", a.dataset.route === name));
   titleEl.textContent = name === "notice" && mode === "edit" ? "Edit notice" : (titles[name] || "NoticeWise");
+  view.classList.remove("view-enter");
+  void view.offsetWidth;
+  view.classList.add("view-enter");
   const pages = { dashboard, upload, notice, deadlines, calendar, compare };
   Promise.resolve((pages[name] || dashboard)(id, mode)).catch((err) => {
     view.innerHTML = `<article class="card"><p class="error">${esc(err.message)}</p></article>`;

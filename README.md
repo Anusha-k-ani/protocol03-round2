@@ -6,6 +6,7 @@ PROTOCOL 03 · Round 2 · Challenge **CV-P03-011**
 NoticeWise converts college notices (digital PDF, scanned PDF, JPG, JPEG, PNG) into a plain-English summary, classified dates, an action checklist, and a downloadable calendar.
 
 - GitHub: https://github.com/Anusha-k-ani/protocol03-round2
+- Live demo: https://noticewise.onrender.com
 - Submission pack: [SUBMISSION.md](SUBMISSION.md)
 - Demo video: [demo/noticewise-demo.mp4](demo/noticewise-demo.mp4)
 
