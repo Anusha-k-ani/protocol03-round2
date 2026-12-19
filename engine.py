@@ -26,7 +26,24 @@ ALLOWED_EXT = {".pdf", ".jpg", ".jpeg", ".png"}
 MAX_BYTES = 15 * 1024 * 1024
 MAX_PAGES = 20
 MIN_DIGITAL_CHARS = 40
-TESSERACT = shutil.which("tesseract")
+
+
+def _find_tesseract() -> str | None:
+    found = shutil.which("tesseract")
+    if found:
+        return found
+    # Windows installers often leave tesseract off PATH in a fresh terminal.
+    for candidate in (
+        r"C:\Program Files\Tesseract-OCR\tesseract.exe",
+        r"C:\Program Files (x86)\Tesseract-OCR\tesseract.exe",
+        os.path.expandvars(r"%LOCALAPPDATA%\Tesseract-OCR\tesseract.exe"),
+    ):
+        if candidate and os.path.isfile(candidate):
+            return candidate
+    return None
+
+
+TESSERACT = _find_tesseract()
 
 MONTHS = {
     "jan": 1, "january": 1, "feb": 2, "february": 2, "mar": 3, "march": 3,
