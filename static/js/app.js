@@ -31,11 +31,11 @@ async function api(path, options) {
 
 function route() {
   const hash = location.hash.replace(/^#\/?/, "") || "dashboard";
-  const [name, id] = hash.split("/");
+  const [name, id, mode] = hash.split("/");
   document.querySelectorAll("[data-route]").forEach((a) => a.classList.toggle("active", a.dataset.route === name));
-  titleEl.textContent = titles[name] || "NoticeWise";
+  titleEl.textContent = name === "notice" && mode === "edit" ? "Edit notice" : (titles[name] || "NoticeWise");
   const pages = { dashboard, upload, notice, deadlines, calendar, compare };
-  Promise.resolve((pages[name] || dashboard)(id)).catch((err) => {
+  Promise.resolve((pages[name] || dashboard)(id, mode)).catch((err) => {
     view.innerHTML = `<article class="card"><p class="error">${esc(err.message)}</p></article>`;
   });
 }
@@ -51,7 +51,7 @@ function fmt(d) {
 
 async function dashboard() {
   view.innerHTML = `<div class="card">Loading dashboard…</div>`;
-  const data = await api("/api/dashboard");
+  const [data, listed] = await Promise.all([api("/api/dashboard"), api("/api/notices")]);
   const c = data.counts;
   view.innerHTML = `
     <div class="grid stats">
@@ -72,14 +72,39 @@ async function dashboard() {
       </article>
     </div>
     <article class="card">
-      <h2>Recently processed notices</h2>
-      <div class="list">${data.recent_notices.length ? data.recent_notices.map(n => `
-        <div class="item"><div><a href="#/notice/${n.id}"><strong>${esc(n.title)}</strong></a><div class="muted">${esc(n.category)} · ${esc(n.extraction_method)} extraction</div></div>${pill(n.extraction_method)}</div>
-      `).join("") : empty("Nothing processed yet.")}</div>
+      <h2>Uploaded notices</h2>
+      <div class="list">${listed.notices.length ? listed.notices.map(noticeManageRow).join("") : empty("Nothing processed yet.")}</div>
     </article>
     ${data.overdue.length ? `<article class="card"><h2>Overdue</h2><div class="list">${data.overdue.map(deadlineRow).join("")}</div></article>` : ""}
   `;
   bindChecks();
+  bindNoticeActions();
+}
+
+function noticeManageRow(n) {
+  return `<div class="item">
+    <div>
+      <a href="#/notice/${n.id}"><strong>${esc(n.title)}</strong></a>
+      <div class="muted">${esc(n.category)} · ${esc(n.extraction_method)} extraction · ${esc(n.original_filename || "")}</div>
+    </div>
+    <div class="actions">
+      <a class="btn ghost small" href="#/notice/${n.id}/edit">Edit</a>
+      <button class="btn danger small" data-delete-notice="${n.id}" data-title="${esc(n.title)}">Delete</button>
+    </div>
+  </div>`;
+}
+
+function bindNoticeActions(afterDelete) {
+  view.querySelectorAll("[data-delete-notice]").forEach((btn) => {
+    btn.onclick = async () => {
+      const title = btn.dataset.title || "this notice";
+      if (!confirm(`Delete “${title}”? This also removes its dates and tasks.`)) return;
+      await api(`/api/notices/${btn.dataset.deleteNotice}`, { method: "DELETE" });
+      toast("Notice deleted");
+      if (afterDelete) afterDelete();
+      else route();
+    };
+  });
 }
 
 function empty(text) { return `<p class="muted">${text}</p>`; }
@@ -199,21 +224,29 @@ async function processSample(filename) {
   }
 }
 
-async function notice(id) {
+async function notice(id, mode) {
   if (!id) return dashboard();
+  const editing = mode === "edit";
   view.innerHTML = `<div class="card">Loading notice…</div>`;
   const { notice: n } = await api(`/api/notices/${id}`);
   const s = n.summary || {};
   view.innerHTML = `
     <article class="card notice-hero">
       <div>${pill(n.category)} ${pill(n.extraction_method + " extraction")} ${pill(n.original_filename)}</div>
-      <h2>${esc(n.title)}</h2>
+      ${editing
+        ? `<label class="muted">Title<input class="field" id="edit-title" value="${esc(n.title)}" /></label>`
+        : `<h2>${esc(n.title)}</h2>`}
       <p>${esc(s.plain_english || "")}</p>
       <div class="tabs">
-        <button class="active" data-lang="en">English summary</button>
-        <button data-lang="ta">தமிழ் சுருக்கம்</button>
+        ${editing ? "" : `<button class="active" data-lang="en">English summary</button>
+        <button data-lang="ta">தமிழ் சுருக்கம்</button>`}
         <a class="btn ghost small" href="${n.file_url}" target="_blank">Open original</a>
         <a class="btn ghost small" href="/api/calendar/export.ics">Export all .ics</a>
+        ${editing
+          ? `<button class="btn primary small" id="save-notice">Save changes</button>
+             <a class="btn ghost small" href="#/notice/${n.id}">Cancel</a>`
+          : `<a class="btn ghost small" href="#/notice/${n.id}/edit">Edit</a>
+             <button class="btn danger small" data-delete-notice="${n.id}" data-title="${esc(n.title)}">Delete</button>`}
       </div>
       <div id="summary-box">${(s.bullets || []).map(b => `<p>• ${esc(b)}</p>`).join("")}</div>
       ${(s.verify_notes || []).map(v => `<p class="pill verify">${esc(v)}</p>`).join("")}
@@ -221,11 +254,11 @@ async function notice(id) {
     <div class="grid two">
       <article class="card">
         <h3>Important dates</h3>
-        <div class="list">${n.dates.map(dateCard).join("") || empty("No dates detected.")}</div>
+        <div class="list">${n.dates.map(d => editing ? dateEditCard(d) : dateCard(d)).join("") || empty("No dates detected.")}</div>
       </article>
       <article class="card">
         <h3>Action checklist</h3>
-        <div class="checklist">${n.tasks.map(taskRow).join("") || empty("No explicit student actions were found.")}</div>
+        <div class="checklist">${n.tasks.map(t => editing ? taskEditRow(t) : taskRow(t)).join("") || empty("No explicit student actions were found.")}</div>
       </article>
     </div>
     <div class="grid two">
@@ -243,7 +276,8 @@ async function notice(id) {
       </article>
     </div>
   `;
-  bindChecks();
+  if (!editing) bindChecks();
+  bindNoticeActions(() => { location.hash = "#/dashboard"; });
   view.querySelectorAll("[data-lang]").forEach(btn => btn.onclick = () => {
     view.querySelectorAll("[data-lang]").forEach(b => b.classList.toggle("active", b === btn));
     const box = document.getElementById("summary-box");
@@ -255,6 +289,50 @@ async function notice(id) {
     toast("Date marked as verified");
     notice(id);
   });
+  const saveBtn = document.getElementById("save-notice");
+  if (saveBtn) saveBtn.onclick = () => saveNoticeEdits(id);
+}
+
+function dateEditCard(d) {
+  return `<div class="item edit-item">
+    <div class="edit-grid">
+      <label class="muted">Label<input class="field" data-date-label="${d.id}" value="${esc(d.label)}" /></label>
+      <label class="muted">Date<input class="field" type="date" data-date-value="${d.id}" value="${esc(d.date)}" /></label>
+      <label class="muted">End date<input class="field" type="date" data-date-end="${d.id}" value="${esc(d.end_date || "")}" /></label>
+      <div class="muted">Page ${d.page} · “${esc(d.evidence)}”</div>
+    </div>
+  </div>`;
+}
+
+function taskEditRow(t) {
+  return `<label class="check">
+    <input type="checkbox" disabled ${t.completed ? "checked" : ""} />
+    <input class="field" data-task-text="${t.id}" value="${esc(t.text)}" />
+  </label>`;
+}
+
+async function saveNoticeEdits(id) {
+  const dates = [...view.querySelectorAll("[data-date-value]")].map((input) => ({
+    id: input.dataset.dateValue,
+    date: input.value,
+    end_date: view.querySelector(`[data-date-end="${input.dataset.dateValue}"]`).value,
+    label: view.querySelector(`[data-date-label="${input.dataset.dateValue}"]`).value,
+  }));
+  const tasks = [...view.querySelectorAll("[data-task-text]")].map((input) => ({
+    id: input.dataset.taskText,
+    text: input.value,
+  }));
+  try {
+    await api(`/api/notices/${id}`, {
+      method: "PATCH",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ title: document.getElementById("edit-title").value, dates, tasks }),
+    });
+    toast("Notice updated");
+    location.hash = `#/notice/${id}`;
+  } catch (err) {
+    toast(err.message);
+  }
 }
 
 function dateCard(d) {

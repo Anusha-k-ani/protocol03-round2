@@ -72,7 +72,16 @@ h1 { margin: 0; font-size: clamp(28px, 4vw, 42px); }
 .btn.primary { background: var(--forest); color: #f8f3ea; }
 .btn.ghost { background: #efe6d6; color: var(--ink); }
 .btn.amber { background: var(--amber); color: white; }
+.btn.danger { background: #f4ddd0; color: var(--danger); }
 .btn.small { padding: 7px 12px; font-size: 13px; }
+.actions { display: flex; flex-wrap: wrap; gap: 8px; justify-content: flex-end; }
+.field {
+  width: 100%; border: 1px solid var(--line); border-radius: 12px;
+  padding: 8px 10px; font: inherit; background: #fff; color: var(--ink);
+}
+.edit-grid { display: grid; gap: 8px; }
+.edit-item { grid-template-columns: 1fr; }
+.check .field { flex: 1; }
 .list { display: grid; gap: 10px; }
 .item {
   display: grid; grid-template-columns: 1fr auto; gap: 10px; align-items: start;
@@ -139,4 +148,6 @@ select { width: 100%; max-width: 100%; }
   .grid.stats, .grid.two, .topbar { grid-template-columns: 1fr; display: grid; }
   .topbar .btn { justify-self: start; }
   .cal-cell { min-height: 64px; }
+  .item { grid-template-columns: 1fr; }
+  .actions { justify-content: flex-start; }
 }

@@ -6,6 +6,7 @@ import os
 import sqlite3
 import uuid
 from datetime import date, datetime
+from contextlib import contextmanager
 from functools import wraps
 
 from flask import Flask, Response, jsonify, render_template, request, send_file
@@ -35,11 +36,19 @@ app = Flask(__name__)
 app.config["MAX_CONTENT_LENGTH"] = 15 * 1024 * 1024
 
 
-def db() -> sqlite3.Connection:
+@contextmanager
+def db():
     conn = sqlite3.connect(DB_PATH)
     conn.row_factory = sqlite3.Row
     conn.execute("PRAGMA foreign_keys = ON")
-    return conn
+    try:
+        yield conn
+        conn.commit()
+    except Exception:
+        conn.rollback()
+        raise
+    finally:
+        conn.close()
 
 
 def init_db() -> None:
@@ -173,6 +182,19 @@ def api_error(message: str, status: int = 400):
     return jsonify({"ok": False, "error": message}), status
 
 
+def parse_iso(value, allow_empty: bool = False) -> str | None:
+    text = "" if value is None else str(value).strip()
+    if not text:
+        if allow_empty:
+            return None
+        raise ValueError("Enter dates as YYYY-MM-DD.")
+    try:
+        datetime.strptime(text, "%Y-%m-%d")
+    except ValueError:
+        raise ValueError("Enter dates as YYYY-MM-DD.") from None
+    return text
+
+
 def handle_errors(fn):
     @wraps(fn)
     def wrapper(*args, **kwargs):
@@ -275,6 +297,61 @@ def get_notice(notice_id: str):
     if not payload:
         return api_error("Notice not found.", 404)
     return jsonify({"ok": True, "notice": payload})
+
+
+@app.patch("/api/notices/<notice_id>")
+def update_notice(notice_id: str):
+    data = request.get_json(silent=True) or {}
+    with db() as conn:
+        if not conn.execute("SELECT id FROM notices WHERE id=?", (notice_id,)).fetchone():
+            return api_error("Notice not found.", 404)
+        if "title" in data:
+            title = str(data.get("title") or "").strip()
+            if not title:
+                return api_error("Title cannot be empty.")
+            conn.execute("UPDATE notices SET title=? WHERE id=?", (title[:200], notice_id))
+        for item in data.get("dates") or []:
+            date_id = item.get("id")
+            row = conn.execute("SELECT id FROM dates WHERE id=? AND notice_id=?", (date_id, notice_id)).fetchone()
+            if not row:
+                return api_error("Date not found.", 404)
+            fields, values = [], []
+            try:
+                if "date" in item:
+                    fields.append("date=?")
+                    values.append(parse_iso(item.get("date")))
+                if "end_date" in item:
+                    fields.append("end_date=?")
+                    values.append(parse_iso(item.get("end_date"), allow_empty=True))
+            except ValueError as exc:
+                return api_error(str(exc))
+            if "label" in item:
+                label = str(item.get("label") or "").strip()
+                if not label:
+                    return api_error("Date label cannot be empty.")
+                fields.append("label=?")
+                values.append(label[:160])
+            if "description" in item:
+                fields.append("description=?")
+                values.append(str(item.get("description") or "").strip()[:500])
+            if fields:
+                fields.extend(["user_verified=?", "needs_verification=?"])
+                values.extend([1, 0])
+                values.append(date_id)
+                conn.execute(f"UPDATE dates SET {', '.join(fields)} WHERE id=?", values)
+                if "date" in item:
+                    conn.execute("UPDATE tasks SET deadline=? WHERE date_id=?", (parse_iso(item.get("date")), date_id))
+        for task in data.get("tasks") or []:
+            task_id = task.get("id")
+            row = conn.execute("SELECT id FROM tasks WHERE id=? AND notice_id=?", (task_id, notice_id)).fetchone()
+            if not row:
+                return api_error("Task not found.", 404)
+            if "text" in task:
+                text = str(task.get("text") or "").strip()
+                if not text:
+                    return api_error("Task text cannot be empty.")
+                conn.execute("UPDATE tasks SET text=? WHERE id=?", (text[:400], task_id))
+    return jsonify({"ok": True, "notice": notice_payload(notice_id)})
 
 
 @app.get("/api/notices/<notice_id>/file")
@@ -384,10 +461,22 @@ def deadlines():
 @app.patch("/api/tasks/<task_id>")
 def update_task(task_id: str):
     data = request.get_json(silent=True) or {}
-    completed = 1 if data.get("completed") else 0
-    stamp = datetime.now().isoformat(timespec="seconds") if completed else None
+    fields, values = [], []
+    if "completed" in data:
+        completed = 1 if data.get("completed") else 0
+        fields.extend(["completed=?", "completed_at=?"])
+        values.extend([completed, datetime.now().isoformat(timespec="seconds") if completed else None])
+    if "text" in data:
+        text = str(data.get("text") or "").strip()
+        if not text:
+            return api_error("Task text cannot be empty.")
+        fields.append("text=?")
+        values.append(text[:400])
+    if not fields:
+        return api_error("Nothing to update.")
+    values.append(task_id)
     with db() as conn:
-        cur = conn.execute("UPDATE tasks SET completed=?, completed_at=? WHERE id=?", (completed, stamp, task_id))
+        cur = conn.execute(f"UPDATE tasks SET {', '.join(fields)} WHERE id=?", values)
         if cur.rowcount == 0:
             return api_error("Task not found.", 404)
         row = dict(conn.execute("SELECT * FROM tasks WHERE id=?", (task_id,)).fetchone())
@@ -406,6 +495,21 @@ def update_date(date_id: str):
     if "user_verified" in data:
         fields.append("user_verified=?")
         values.append(1 if data["user_verified"] else 0)
+    try:
+        if "date" in data:
+            fields.append("date=?")
+            values.append(parse_iso(data.get("date")))
+        if "end_date" in data:
+            fields.append("end_date=?")
+            values.append(parse_iso(data.get("end_date"), allow_empty=True))
+    except ValueError as exc:
+        return api_error(str(exc))
+    if "label" in data:
+        label = str(data.get("label") or "").strip()
+        if not label:
+            return api_error("Date label cannot be empty.")
+        fields.append("label=?")
+        values.append(label[:160])
     if not fields:
         return api_error("Nothing to update.")
     values.append(date_id)
@@ -413,6 +517,8 @@ def update_date(date_id: str):
         cur = conn.execute(f"UPDATE dates SET {', '.join(fields)} WHERE id=?", values)
         if cur.rowcount == 0:
             return api_error("Date not found.", 404)
+        if "date" in data:
+            conn.execute("UPDATE tasks SET deadline=? WHERE date_id=?", (parse_iso(data.get("date")), date_id))
         row = dict(conn.execute("SELECT * FROM dates WHERE id=?", (date_id,)).fetchone())
     row["completed"] = bool(row["completed"])
     row["user_verified"] = bool(row["user_verified"])
