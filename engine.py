@@ -673,6 +673,8 @@ def summarise(text: str, title: str, dates: list[dict[str, Any]], tasks: list[di
     sents = [s for s in _sentences(text) if not LETTERHEAD_RE.search(s)]
     audience_match = AUDIENCE_RE.search(" ".join(sents[:8]))
     audience = re.sub(r"\s+", " ", audience_match.group(1)).strip() if audience_match else None
+    if audience:
+        audience = re.sub(r"\s+(are|is|must|shall|should|hereby)\b.*$", "", audience, flags=re.I).strip(" ,.")
     actions = [t["text"] for t in tasks[:6]]
     consequences = [s for s in sents if CONSEQUENCE_RE.search(s)][:4]
     instructions = [s for s in sents if re.search(r"\b(note|instruction|guideline|please|ensure|mandatory)\b", s, re.I)][:5]
