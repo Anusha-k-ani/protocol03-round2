@@ -46,7 +46,9 @@ a { color: inherit; }
 }
 .nav a.active, .nav a:hover { background: #efe6d6; color: var(--ink); }
 .side-note { font-size: 13px; line-height: 1.45; margin-top: 28px; }
+.main, .view, .card { min-width: 0; }
 .main { padding: 28px 32px 80px; }
+.card { overflow-wrap: anywhere; }
 .topbar { display: flex; justify-content: space-between; gap: 16px; align-items: end; margin-bottom: 24px; }
 .eyebrow { text-transform: uppercase; letter-spacing: 0.14em; font-size: 11px; margin: 0 0 6px; }
 h1 { margin: 0; font-size: clamp(28px, 4vw, 42px); }
@@ -89,6 +91,7 @@ h1 { margin: 0; font-size: clamp(28px, 4vw, 42px); }
   background: linear-gradient(180deg, #fffdf8, #f7f0e4);
 }
 .drop.drag { border-color: var(--forest); background: #eef5f0; }
+select { width: 100%; max-width: 100%; }
 .preview { max-width: 100%; max-height: 280px; border-radius: 16px; border: 1px solid var(--line); }
 .progress { height: 8px; background: #eadfcd; border-radius: 99px; overflow: hidden; }
 .progress > span { display: block; height: 100%; width: 0; background: var(--forest-2); transition: width .3s ease; }
@@ -103,7 +106,7 @@ h1 { margin: 0; font-size: clamp(28px, 4vw, 42px); }
 .tabs button.active { background: var(--forest); color: white; }
 .cal-head, .cal-grid { display: grid; grid-template-columns: repeat(7, 1fr); gap: 6px; }
 .cal-cell {
-  min-height: 84px; background: #fffdf8; border: 1px solid var(--line); border-radius: 12px; padding: 6px; font-size: 12px;
+  min-width: 0; min-height: 84px; background: #fffdf8; border: 1px solid var(--line); border-radius: 12px; padding: 6px; font-size: 12px;
 }
 .cal-cell.muted { opacity: 0.45; }
 .dot { display: block; margin-top: 4px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
@@ -126,12 +129,14 @@ h1 { margin: 0; font-size: clamp(28px, 4vw, 42px); }
   .main { padding: 20px 16px 96px; }
   .grid.stats, .grid.two { grid-template-columns: 1fr 1fr; }
   .mobile-nav {
-    display: grid; grid-template-columns: repeat(4, 1fr); position: fixed; left: 0; right: 0; bottom: 0;
+    display: grid; grid-template-columns: repeat(5, 1fr); position: fixed; left: 0; right: 0; bottom: 0;
     background: rgba(255,253,248,.94); border-top: 1px solid var(--line); padding: 8px;
   }
-  .mobile-nav a { text-align: center; font-size: 13px; }
+  .mobile-nav a { text-align: center; font-size: 12px; padding: 10px 4px; }
+  .mobile-nav a.active { background: #efe6d6; color: var(--ink); }
 }
 @media (max-width: 640px) {
   .grid.stats, .grid.two, .topbar { grid-template-columns: 1fr; display: grid; }
+  .topbar .btn { justify-self: start; }
   .cal-cell { min-height: 64px; }
 }
