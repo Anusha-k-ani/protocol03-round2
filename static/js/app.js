@@ -49,11 +49,125 @@ function fmt(d) {
   return new Date(d + "T00:00:00").toLocaleDateString("en-IN", { day: "numeric", month: "short", year: "numeric" });
 }
 
+function daysUntil(iso) {
+  const today = new Date();
+  today.setHours(0, 0, 0, 0);
+  return Math.round((new Date(iso + "T00:00:00") - today) / 86400000);
+}
+
+function countdownText(iso) {
+  const days = daysUntil(iso);
+  if (days < 0) return `${Math.abs(days)} day${Math.abs(days) === 1 ? "" : "s"} overdue`;
+  if (days === 0) return "Due today";
+  if (days === 1) return "Due tomorrow";
+  return `${days} days left`;
+}
+
+function clashGroups(dates) {
+  const groups = {};
+  dates.filter((d) => !d.completed).forEach((d) => {
+    (groups[d.date] ||= []).push(d);
+  });
+  return Object.entries(groups).filter(([, items]) => items.length > 1).sort((a, b) => a[0].localeCompare(b[0]));
+}
+
+function noticeBrief(n) {
+  const s = n.summary || {};
+  const dates = (n.dates || []).filter((d) => d.category !== "reference")
+    .map((d) => `• ${d.label}: ${d.end_date ? `${fmt(d.date)} – ${fmt(d.end_date)}` : fmt(d.date)}${d.needs_verification && !d.user_verified ? " (verify)" : ""}`)
+    .join("\n");
+  const tasks = (n.tasks || []).map((t) => `• ${t.completed ? "Done" : "To do"}: ${t.text}`).join("\n");
+  return [
+    `NoticeWise brief: ${n.title}`,
+    s.plain_english || "",
+    dates ? `Dates:\n${dates}` : "",
+    tasks ? `Checklist:\n${tasks}` : "",
+    "Please verify dates against the original notice.",
+  ].filter(Boolean).join("\n\n");
+}
+
+async function shareText(text) {
+  if (navigator.share) {
+    try {
+      await navigator.share({ title: "NoticeWise brief", text });
+      return;
+    } catch (err) {
+      if (err && err.name === "AbortError") return;
+    }
+  }
+  try {
+    await navigator.clipboard.writeText(text);
+    toast("Brief copied. Paste it into WhatsApp or email.");
+    return;
+  } catch {
+    showBrief(text);
+  }
+}
+
+function showBrief(text) {
+  let box = document.getElementById("brief-box");
+  if (!box) {
+    box = document.createElement("div");
+    box.id = "brief-box";
+    box.className = "brief-box";
+    document.body.appendChild(box);
+  }
+  box.innerHTML = `<article class="card"><h3>Student brief</h3><textarea class="field" rows="10" readonly>${esc(text)}</textarea><div class="actions"><button class="btn primary small" id="copy-brief">Copy</button><button class="btn ghost small" id="close-brief">Close</button></div></article>`;
+  box.hidden = false;
+  document.getElementById("close-brief").onclick = () => { box.hidden = true; };
+  document.getElementById("copy-brief").onclick = async () => {
+    const area = box.querySelector("textarea");
+    area.select();
+    try {
+      await navigator.clipboard.writeText(area.value);
+      toast("Brief copied. Paste it into WhatsApp or email.");
+    } catch {
+      document.execCommand("copy");
+      toast("Brief selected. Copy it and paste into WhatsApp.");
+    }
+  };
+}
+
+function speak(text) {
+  if (!window.speechSynthesis) {
+    toast("This browser cannot read the summary aloud.");
+    return;
+  }
+  speechSynthesis.cancel();
+  const utter = new SpeechSynthesisUtterance(text);
+  utter.lang = "en-IN";
+  speechSynthesis.speak(utter);
+}
+
+function sourceHtml(text, evidence) {
+  const safe = esc(text);
+  if (!evidence) return safe;
+  const needle = esc(evidence);
+  const at = safe.toLowerCase().indexOf(needle.toLowerCase());
+  if (at < 0) return safe;
+  return `${safe.slice(0, at)}<mark id="hit">${safe.slice(at, at + needle.length)}</mark>${safe.slice(at + needle.length)}`;
+}
+
 async function dashboard() {
   view.innerHTML = `<div class="card">Loading dashboard…</div>`;
-  const [data, listed] = await Promise.all([api("/api/dashboard"), api("/api/notices")]);
+  const [data, listed, cal] = await Promise.all([api("/api/dashboard"), api("/api/notices"), api("/api/calendar")]);
   const c = data.counts;
+  const next = data.upcoming[0];
+  const clashes = clashGroups(cal.events || []);
   view.innerHTML = `
+    ${next ? `<article class="card hero-move">
+      <p class="eyebrow">Next move</p>
+      <div class="hero-count">${esc(countdownText(next.date))}</div>
+      <h2>${esc(next.label)}</h2>
+      <p class="muted">${esc(next.notice_title || "")} · ${fmt(next.date)}</p>
+      <div class="actions">
+        <a class="btn ghost small" href="#/notice/${next.notice_id}">Open notice</a>
+        <a class="btn ghost small" href="#/deadlines">See all deadlines</a>
+      </div>
+    </article>` : `<article class="card hero-move"><p class="eyebrow">Next move</p><h2>Upload a notice to get your next deadline.</h2><a class="btn ghost small" href="#/upload">Upload notice</a></article>`}
+    ${clashes.length ? `<article class="card"><h2>Same-day clashes</h2><p class="muted">These dates have more than one action. Plan them together.</p><div class="clash-list">${clashes.map(([day, items]) => `
+      <div class="clash"><strong>${fmt(day)}</strong><div class="muted">${items.map(i => `${esc(i.label)}${i.notice_title ? ` · ${esc(i.notice_title)}` : ""}`).join(" · ")}</div></div>
+    `).join("")}</div></article>` : ""}
     <div class="grid stats">
       <article class="card stat"><span class="muted">Notices processed</span><b>${c.notices}</b></article>
       <article class="card stat"><span class="muted">Pending tasks</span><b>${c.pending_tasks}</b></article>
@@ -242,6 +356,8 @@ async function notice(id, mode) {
         <button data-lang="ta">தமிழ் சுருக்கம்</button>`}
         <a class="btn ghost small" href="${n.file_url}" target="_blank">Open original</a>
         <a class="btn ghost small" href="/api/calendar/export.ics">Export all .ics</a>
+        ${editing ? "" : `<button class="btn ghost small" id="share-brief">Share brief</button>
+        <button class="btn ghost small" id="listen-summary">Listen</button>`}
         ${editing
           ? `<button class="btn primary small" id="save-notice">Save changes</button>
              <a class="btn ghost small" href="#/notice/${n.id}">Cancel</a>`
@@ -272,7 +388,7 @@ async function notice(id, mode) {
       </article>
       <article class="card">
         <h3>Extracted source text</h3>
-        <div class="source">${esc(n.extracted_text)}</div>
+        <div class="source" id="source-text">${esc(n.extracted_text)}</div>
       </article>
     </div>
   `;
@@ -289,6 +405,16 @@ async function notice(id, mode) {
     toast("Date marked as verified");
     notice(id);
   });
+  view.querySelectorAll("[data-source]").forEach((btn) => btn.onclick = () => {
+    const box = document.getElementById("source-text");
+    box.innerHTML = sourceHtml(n.extracted_text, btn.dataset.source);
+    document.getElementById("hit")?.scrollIntoView({ behavior: "smooth", block: "center" });
+    toast("Highlighted in the extracted notice text");
+  });
+  const shareBtn = document.getElementById("share-brief");
+  if (shareBtn) shareBtn.onclick = () => shareText(noticeBrief(n));
+  const listenBtn = document.getElementById("listen-summary");
+  if (listenBtn) listenBtn.onclick = () => speak(s.plain_english || n.title);
   const saveBtn = document.getElementById("save-notice");
   if (saveBtn) saveBtn.onclick = () => saveNoticeEdits(id);
 }
@@ -343,10 +469,12 @@ function dateCard(d) {
       <div>${when} ${pill(d.category, d.category === "examination" ? "exam" : "")} ${pill(d.confidence)}</div>
       <div class="muted">Page ${d.page} · “${esc(d.evidence)}”</div>
       <div class="muted">${esc(d.description)}</div>
+      <div class="muted">${esc(countdownText(d.date))}</div>
       ${d.needs_verification && !d.user_verified ? `<div class="pill verify">Verify against the original notice</div>` : ""}
       ${(d.verification_reasons || []).map(r => `<div class="muted">${esc(r)}</div>`).join("")}
     </div>
-    <div>
+    <div class="actions">
+      <button class="btn ghost small" data-source="${esc(d.evidence)}">Show in notice</button>
       ${d.needs_verification && !d.user_verified ? `<button class="btn ghost small" data-verify="${d.id}">Mark verified</button>` : ""}
       <a class="btn ghost small" href="/api/dates/${d.id}/export.ics">.ics</a>
       <a class="btn ghost small" href="${d.google_url}" target="_blank">Google</a>
@@ -393,12 +521,14 @@ async function calendar() {
   const now = new Date();
   let year = now.getFullYear();
   let month = now.getMonth();
-  const todayIso = now.toISOString().slice(0, 10);
+  const todayIso = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, "0")}-${String(now.getDate()).padStart(2, "0")}`;
+  let selected = todayIso;
   const nextEvent = data.events.filter(e => (e.end_date || e.date) >= todayIso).sort((a, b) => a.date.localeCompare(b.date))[0];
   if (nextEvent) {
     const focus = new Date(nextEvent.date + "T00:00:00");
     year = focus.getFullYear();
     month = focus.getMonth();
+    selected = nextEvent.date;
   }
   const render = () => {
     const first = new Date(year, month, 1);
@@ -409,13 +539,15 @@ async function calendar() {
     for (let day = 1; day <= days; day++) {
       const iso = `${year}-${String(month + 1).padStart(2, "0")}-${String(day).padStart(2, "0")}`;
       const events = data.events.filter(e => e.date === iso || (e.end_date && e.date <= iso && e.end_date >= iso));
-      cells.push(`<div class="cal-cell"><strong>${day}</strong>${events.map(e => `<span class="dot ${e.kind}">${esc(e.label)}</span>`).join("")}</div>`);
+      const cls = [iso === todayIso ? "today" : "", iso === selected ? "selected" : ""].filter(Boolean).join(" ");
+      cells.push(`<div class="cal-cell ${cls}" data-day="${iso}"><strong>${day}</strong><span class="cal-dots">${events.slice(0, 4).map(e => `<i class="${e.kind}"></i>`).join("")}</span>${events.map(e => `<span class="dot ${e.kind}">${esc(e.label)}</span>`).join("")}</div>`);
     }
+    const dayEvents = selected ? data.events.filter(e => e.date === selected || (e.end_date && e.date <= selected && e.end_date >= selected)) : [];
     view.innerHTML = `
       <article class="card">
         <div class="topbar">
           <h2>${first.toLocaleString("en-IN", { month: "long", year: "numeric" })}</h2>
-          <div>
+          <div class="actions">
             <button class="btn ghost small" id="prev">Prev</button>
             <button class="btn ghost small" id="next">Next</button>
             <a class="btn primary small" href="/api/calendar/export.ics">Download all .ics</a>
@@ -423,7 +555,11 @@ async function calendar() {
         </div>
         <div class="cal-head muted"><span>Sun</span><span>Mon</span><span>Tue</span><span>Wed</span><span>Thu</span><span>Fri</span><span>Sat</span></div>
         <div class="cal-grid">${cells.join("")}</div>
-        <p class="muted">Amber labels are deadlines. Green labels are examination or event dates.</p>
+        <p class="muted">Amber labels are deadlines. Green labels are examination or event dates. Tap a day for the agenda.</p>
+        <div class="agenda">
+          <h3>${selected ? fmt(selected) : "Select a day"}</h3>
+          ${dayEvents.map(e => `<div class="item"><div><strong>${esc(e.label)}</strong><div class="muted">${esc(e.notice_title)} · ${esc(countdownText(e.date))}</div></div><div class="actions"><a class="btn ghost small" href="/api/dates/${e.id}/export.ics">.ics</a></div></div>`).join("") || empty("No events on this day.")}
+        </div>
       </article>
       <article class="card">
         <h3>Events from notices</h3>
@@ -439,6 +575,9 @@ async function calendar() {
     `;
     document.getElementById("prev").onclick = () => { month--; if (month < 0) { month = 11; year--; } render(); };
     document.getElementById("next").onclick = () => { month++; if (month > 11) { month = 0; year++; } render(); };
+    view.querySelectorAll("[data-day]").forEach((cell) => {
+      cell.onclick = () => { selected = cell.dataset.day; render(); };
+    });
   };
   render();
 }

@@ -1,0 +1,12 @@
+.git
+.tools
+__pycache__
+*.pyc
+.venv
+venv
+data/*.db
+uploads/*
+!uploads/.gitkeep
+demo
+*.log
+.pytest_cache

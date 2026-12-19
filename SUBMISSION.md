@@ -5,7 +5,7 @@ Protocol: PROTOCOL 03 · Round 2 · Submit by **6:00 PM IST, 19 December 2026**
 
 ## Paste-ready description
 
-NoticeWise converts college notices (digital PDF, scanned PDF, JPG, JPEG, PNG) into a plain-English summary, classified dates, an action checklist, and a downloadable calendar. Digital PDFs use direct text extraction. Scans and photos use Tesseract OCR. Dates are parsed with rules, issue dates are not treated as student deadlines, and ambiguous dates are flagged for verification against the original notice.
+NoticeWise converts college notices (digital PDF, scanned PDF, JPG, JPEG, PNG) into a plain-English summary, classified dates, an action checklist, and a downloadable calendar. Digital PDFs use direct text extraction. Scans and photos use Tesseract OCR. Dates are parsed with rules, issue dates are not treated as student deadlines, and ambiguous dates are flagged for verification against the original notice. The dashboard shows the next deadline countdown, same-day clashes, a mobile calendar agenda, a shareable student brief, and source highlighting.
 
 ## Links
 

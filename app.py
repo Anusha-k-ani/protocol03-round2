@@ -632,4 +632,10 @@ def too_large(_e):
 init_db()
 
 if __name__ == "__main__":
-    app.run(host="127.0.0.1", port=5050, debug=True)
+    port = int(os.environ.get("PORT", "5050"))
+    hosted = bool(os.environ.get("PORT"))
+    app.run(
+        host=os.environ.get("HOST", "0.0.0.0" if hosted else "127.0.0.1"),
+        port=port,
+        debug=os.environ.get("FLASK_DEBUG", "0" if hosted else "1") == "1",
+    )

@@ -35,6 +35,7 @@ On Windows, install [Tesseract OCR](https://github.com/UB-Mannheim/tesseract/wik
 4. Detect dates, classify them, and flag ambiguous dates for verification.
 5. Build a checklist from instructions that actually appear in the notice.
 6. Track tasks and deadlines, then export `.ics` files.
+7. Edit or delete a processed notice, share a WhatsApp-ready brief, hear the summary, and jump from a date to the source sentence.
 
 ## Stack
 
