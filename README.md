@@ -8,9 +8,9 @@ NoticeWise converts college notices (digital PDF, scanned PDF, JPG, JPEG, PNG) i
 ## Run
 
 ```bash
-python3 -m pip install -r requirements.txt
-python3 make_samples.py
-python3 app.py
+python -m pip install -r requirements.txt
+python make_samples.py
+python app.py
 ```
 
 Open [http://127.0.0.1:5050](http://127.0.0.1:5050)
@@ -20,6 +20,8 @@ Tesseract OCR must be installed for scanned PDFs and images:
 ```bash
 tesseract --version
 ```
+
+On Windows, install [Tesseract OCR](https://github.com/UB-Mannheim/tesseract/wiki). NoticeWise also looks in `C:\Program Files\Tesseract-OCR\` if `tesseract` is not on PATH.
 
 ## What it does
 
@@ -44,7 +46,7 @@ No paid APIs are required. Summaries are extractive and rule-based.
 ## Tests
 
 ```bash
-python3 -m unittest tests.test_engine -v
+python -m unittest tests.test_engine -v
 ```
 
 ## AI disclosure
