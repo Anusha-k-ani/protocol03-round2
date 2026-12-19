@@ -8,7 +8,6 @@ NoticeWise converts college notices (digital PDF, scanned PDF, JPG, JPEG, PNG) i
 ## Run
 
 ```bash
-cd /Users/anushak/Downloads/Protocol
 python3 -m pip install -r requirements.txt
 python3 make_samples.py
 python3 app.py
